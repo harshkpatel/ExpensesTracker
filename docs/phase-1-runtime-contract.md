@@ -1,6 +1,6 @@
 # Phase 1 Runtime Contract Review
 
-Status: Draft for review
+Status: Approved for implementation
 
 Depends on: `docs/adr-0001-canonical-architecture.md`
 
@@ -9,6 +9,15 @@ Depends on: `docs/adr-0001-canonical-architecture.md`
 Make the app run against one backend, one database schema, and one frontend API contract.
 
 Phase 1 is allowed to reset the local SQLite database because existing data does not need to be preserved. It should not attempt the full architecture cleanup yet; that belongs to Phase 2. Phase 1 should create a stable contract that later refactors can preserve.
+
+## Approved Decisions
+
+- Use Alembic in Phase 1.
+- Use `CAD` as the default currency.
+- Keep `backend/main.py` temporarily as retired code after the modular backend is verified.
+- Build receipt scanning with an editable review UI before saving.
+- Add first-class parser slots for FreshCo and Shoppers Drug Mart.
+- Use the fallback parser for miscellaneous Toronto restaurants and other unknown receipt formats until recurring formats justify dedicated parsers.
 
 ## Non-Goals
 
@@ -44,7 +53,7 @@ Backend settings should come from environment variables with local defaults:
 - `DATABASE_URL`: default `sqlite:///./data/expenses.db`
 - `RECEIPT_STORAGE_DIR`: default `./data/receipts`
 - `ALLOWED_ORIGINS`: default `http://localhost:3000`
-- `DEFAULT_CURRENCY`: default `USD`
+- `DEFAULT_CURRENCY`: default `CAD`
 - `MAX_RECEIPT_UPLOAD_MB`: default `10`
 
 Frontend settings:
@@ -123,8 +132,9 @@ Rules:
 
 Rules:
 
-- Items are optional in Phase 1.
-- The table exists so known store parsers can become more useful later.
+- Item storage is in scope for Phase 1.
+- Parsers may return an empty item list when item lines cannot be confidently extracted.
+- Parsed item rows should be available to the frontend review UI so the user can edit them before saving.
 
 ## Schema Workflow
 
@@ -135,13 +145,7 @@ Recommended:
 3. Add a documented reset command for local development.
 4. Seed default categories after schema creation.
 
-Acceptable Phase 1 fallback if Alembic setup gets too large:
-
-1. Keep a clear SQLAlchemy `create_all` initialization path.
-2. Add a documented local reset command.
-3. Move Alembic into Phase 2.
-
-Preferred review decision: use Alembic now.
+Approved review decision: use Alembic now.
 
 ## Canonical API Endpoints
 
@@ -246,7 +250,7 @@ Response:
     {
       "id": 1,
       "amount": 12.34,
-      "currency": "USD",
+      "currency": "CAD",
       "description": "Tomatoes",
       "date": "2026-06-04",
       "category": {
@@ -267,7 +271,7 @@ Request:
 ```json
 {
   "amount": 12.34,
-  "currency": "USD",
+  "currency": "CAD",
   "description": "Tomatoes",
   "date": "2026-06-04",
   "category_id": 2,
@@ -311,7 +315,7 @@ Response shape:
 ```json
 {
   "total_expenses": 123.45,
-  "currency": "USD",
+  "currency": "CAD",
   "category_breakdown": [
     {
       "category_id": 2,
@@ -376,7 +380,7 @@ Response:
   "confidence": 0.62,
   "draft_expense": {
     "amount": 12.34,
-    "currency": "USD",
+    "currency": "CAD",
     "description": "Example Store receipt",
     "date": "2026-06-04",
     "category_id": null
@@ -406,7 +410,7 @@ Request:
 ```json
 {
   "amount": 12.34,
-  "currency": "USD",
+  "currency": "CAD",
   "description": "Example Store receipt",
   "date": "2026-06-04",
   "category_id": 2
@@ -464,13 +468,15 @@ Rules:
 Initial parser set for Phase 1:
 
 - `FallbackReceiptParser`
-- One placeholder example parser if a first store is chosen during review
+- `FreshCoReceiptParser`
+- `ShoppersDrugMartReceiptParser`
 
 Future parser examples:
 
 - `WalmartReceiptParser`
 - `CostcoReceiptParser`
 - `TargetReceiptParser`
+- Dedicated restaurant parsers only after recurring restaurant formats emerge
 - Custom local grocery parsers
 
 ## Frontend Runtime Contract
@@ -499,6 +505,7 @@ Phase 1 UI acceptance:
 - No page hard-codes localhost.
 - API modules call exact canonical paths and do not rely on trailing-slash redirects.
 - Receipt scan page is routed.
+- Receipt scan page shows an editable review state before saving, including the expense draft and any parsed item rows.
 - Categories page is routed.
 - Settings import/export uses the API client.
 
@@ -516,14 +523,15 @@ Phase 1 is complete only when:
 - Analytics summary returns one documented response shape.
 - Receipt parse endpoint returns a reviewable draft using fallback parsing at minimum.
 - Receipt scan page can create an expense from a reviewed draft.
+- Receipt scan page allows the user to edit parsed expense fields and item rows before saving.
 - Import/export routes exist in the modular backend.
 - `npm run build` succeeds.
 - Backend imports compile.
 
-## Review Questions Before Implementation
+## Review Decisions Before Implementation
 
-1. Approve Alembic in Phase 1, or defer migrations to Phase 2 and use `create_all` briefly?
-2. Which first stores should get dedicated receipt parsers?
-3. Is `USD` acceptable as the default currency, or should another default be used?
-4. Should receipt itemization be shown in the UI in Phase 1, or stored for later?
-5. Should Phase 1 keep the old monolith file temporarily, or remove it once the modular app is verified?
+1. Use Alembic in Phase 1.
+2. Add FreshCo and Shoppers Drug Mart parser slots first; use fallback parsing for miscellaneous restaurants.
+3. Use `CAD` as the default currency.
+4. Show editable receipt itemization in the UI immediately when items are parsed.
+5. Keep `backend/main.py` temporarily as retired code once the modular app is verified.

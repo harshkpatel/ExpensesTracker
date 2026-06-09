@@ -14,6 +14,7 @@ Status: Accepted on 2026-06-04. See `docs/adr-0001-canonical-architecture.md`.
 - Existing SQLite data does not need to be preserved.
 - Receipt scanning is in scope.
 - Receipt parsing should support store-specific formats because many purchases come from repeat stores with predictable receipt layouts.
+- Phase 1 will use Alembic, default to `CAD`, keep `backend/main.py` temporarily, add FreshCo and Shoppers Drug Mart parser slots, use fallback parsing for miscellaneous restaurants, and show editable receipt review/itemization before saving.
 - Implementation still requires review before each phase begins.
 
 ## Current Diagnosis
@@ -462,9 +463,8 @@ backend/
       parsers/
         base.py
         fallback.py
-        walmart.py
-        costco.py
-        target.py
+        freshco.py
+        shoppers_drug_mart.py
       storage.py
       service.py
       router.py
@@ -507,13 +507,14 @@ Recommended classes/modules:
 - `ReceiptOcrService`: extracts text from image files.
 - `ReceiptParserRegistry`: chooses a parser based on detected store signals.
 - `ReceiptParser`: base interface for parser classes.
-- `StoreReceiptParser`: one class per store format, for example `WalmartReceiptParser`, `CostcoReceiptParser`, or `TargetReceiptParser`.
-- `FallbackReceiptParser`: extracts only obvious fields like total, date, and merchant when no store parser matches.
+- `StoreReceiptParser`: one class per recurring store format, starting with `FreshCoReceiptParser` and `ShoppersDrugMartReceiptParser`.
+- `FallbackReceiptParser`: extracts only obvious fields like total, date, and merchant when no store parser matches, including miscellaneous restaurant receipts.
 - `ReceiptService`: orchestrates storage, OCR, parsing, and draft creation.
 
 Why this matters:
 
 Receipt scanning will evolve store-by-store. A parser registry keeps new formats isolated, testable, and easy to add without turning one service method into a pile of special cases.
+The receipt UI should show an editable review state before saving so parsed expense fields and item rows can be corrected when OCR or store parsing is imperfect.
 
 ### Frontend Target
 
@@ -581,7 +582,7 @@ You review the decision record before any refactor begins.
 
 ### Phase 1: Stabilize Runtime Contract
 
-Status: Awaiting review.
+Status: Approved for implementation.
 
 Goal:
 
@@ -595,7 +596,7 @@ Steps:
 
 1. Define the canonical endpoint list and request/response schemas.
 2. Create a clean database initialization/reset path for the modular schema.
-3. Add Alembic or a minimal explicit schema baseline workflow.
+3. Add Alembic as the schema baseline workflow.
 4. Seed default categories, including protected `Uncategorized`.
 5. Update backend entry point and Render config to the canonical modular app.
 6. Update frontend config to canonical `/api` routes.
@@ -753,13 +754,18 @@ Answered:
 1. Existing data does not need to be preserved.
 2. Receipt scanning should be implemented now.
 3. The modular backend is the canonical direction.
+4. Phase 1 should use Alembic.
+5. The default currency is `CAD`.
+6. FreshCo and Shoppers Drug Mart get first-class parser slots first.
+7. Miscellaneous restaurants use fallback parsing for now.
+8. Receipt review should show editable parsed fields and item rows before saving.
+9. Keep `backend/main.py` temporarily as retired code.
 
 Still open:
 
 1. Should this remain single-user local-first, or should we design now for future accounts/auth?
 2. Are you open to adding backend/frontend test dependencies and possibly React Query or a similar data-fetching library?
 3. Should we keep Create React App for now, or plan a later move to Vite after stabilization?
-4. Which stores should get first-class receipt parsers first?
 
 ## Definition Of Done For The Whole Refactor
 

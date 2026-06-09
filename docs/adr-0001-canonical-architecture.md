@@ -2,7 +2,7 @@
 
 Date: 2026-06-04
 
-Status: Accepted
+Status: Accepted, updated 2026-06-09
 
 ## Context
 
@@ -20,27 +20,31 @@ Receipt scanning is a desired feature. The user commonly shops at the same store
 1. The modular backend will become the canonical backend.
 2. Existing local SQLite data does not need to be preserved.
 3. Phase 1 may reset/recreate the database schema instead of migrating old data.
-4. Receipt scanning is in scope.
-5. Receipt parsing should be designed around a parser registry:
+4. Alembic will be introduced in Phase 1.
+5. Default currency is `CAD`.
+6. The old `backend/main.py` will be kept temporarily as retired code after the modular backend is verified.
+7. Receipt scanning is in scope.
+8. Receipt parsing should be designed around a parser registry:
    - OCR/extraction reads image text.
    - Store detection chooses the best parser.
-   - Store-specific parser classes handle known receipt formats.
-   - A fallback parser handles unknown receipt formats.
-   - Parsed receipt data is reviewed before creating or updating an expense.
+   - Store-specific parser classes handle known receipt formats, starting with FreshCo and Shoppers Drug Mart.
+   - A fallback parser handles unknown receipt formats and miscellaneous restaurant receipts.
+   - Parsed receipt data, including detected line items when available, is reviewed and editable before creating or updating an expense.
 
 ## Consequences
 
 - We can simplify the first implementation phase by removing the old schema and creating a clean modular schema baseline.
-- We still need a repeatable database initialization/reset workflow so future schema changes are controlled.
-- The monolithic backend should be removed or fully retired once the modular backend is verified.
+- Alembic becomes the repeatable schema workflow so future schema changes are controlled.
+- The monolithic backend should be clearly marked as retired and kept temporarily, but frontend and deployment must stop using it.
 - Receipt work should not be a blob of OCR logic inside an endpoint. It needs storage, OCR, detection, parsing, and review boundaries so new store formats can be added without rewriting the feature.
+- The receipt review UI must support editing both the expense draft and parsed item rows before saving.
 
-## Next Review Gate
+## Phase 1 Review Result
 
-Before code changes begin, review and approve the detailed Phase 1 contract:
+The detailed Phase 1 contract is approved for implementation with:
 
 - backend entry point,
-- database reset/init approach,
+- Alembic-backed database reset/init approach,
 - endpoint list,
 - initial receipt pipeline shape,
 - frontend route/API alignment.
