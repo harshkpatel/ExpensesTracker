@@ -147,6 +147,12 @@ Preferred review decision: use Alembic now.
 
 All application endpoints should live under `/api`.
 
+Path rule:
+
+- Canonical API paths should not use trailing slashes.
+- Frontend API modules must call the exact canonical paths.
+- Backend routers should be defined to avoid routine `307` trailing-slash redirects for normal frontend requests.
+
 ### Health
 
 `GET /api/health`
@@ -491,6 +497,7 @@ Phase 1 UI acceptance:
 
 - No page calls Axios directly.
 - No page hard-codes localhost.
+- API modules call exact canonical paths and do not rely on trailing-slash redirects.
 - Receipt scan page is routed.
 - Categories page is routed.
 - Settings import/export uses the API client.
@@ -505,6 +512,7 @@ Phase 1 is complete only when:
 - Default protected `Uncategorized` category exists.
 - Expense CRUD works end-to-end.
 - Category CRUD works end-to-end.
+- Frontend-driven expense/category reads do not generate routine `307` trailing-slash redirects.
 - Analytics summary returns one documented response shape.
 - Receipt parse endpoint returns a reviewable draft using fallback parsing at minimum.
 - Receipt scan page can create an expense from a reviewed draft.

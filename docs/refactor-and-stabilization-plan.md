@@ -35,6 +35,7 @@ This is why many issues are not isolated bugs. They are contract, schema, and ar
 - FastAPI `TestClient` cannot run because `httpx` is missing from backend dependencies.
 - The current SQLite DB has `categories(id, name)` and `expenses(id, amount, category, description, date)`.
 - The modular backend models expect `categories.description`, `categories.is_protected`, `expenses.category_id`, and `expenses.receipt_path`; querying through those models fails against the current DB.
+- Localhost smoke testing showed read endpoints loading but write/feature routes failing: frontend-shaped expense create returns `422`, category edit returns `405`, configured receipt scan returns `404`, and some frontend reads trigger `307` redirects because of trailing-slash mismatches.
 - The worktree already has user/local changes and tracked runtime artifacts: SQLite DB, pycache, backend venv config, and receipt images.
 
 ## Critical Functionality Issues
@@ -395,6 +396,30 @@ The app started as a local personal tool, but deployment and receipt upload feat
 Impact:
 
 Before making this multi-user, cloud-hosted, or receipt-heavy, we need explicit data safety rules.
+
+### 16. Frontend Endpoint Paths Trigger Redirects
+
+Files:
+
+- `frontend/src/config.js`
+- `frontend/src/pages/Analytics.js`
+- `backend/main.py`
+- `backend/src/api/*_routes.py`
+
+What happens:
+
+- The current frontend calls paths such as `/expenses` and `/categories`.
+- The monolithic backend defines those routes with trailing slashes, such as `/expenses/` and `/categories/`.
+- FastAPI returns `307 Temporary Redirect` for those mismatched paths.
+- The redirect is usually invisible during simple GETs, but it creates extra network noise and can become a real failure around non-GET requests, CORS, proxies, or clients that do not replay redirected requests as expected.
+
+Why it happens:
+
+Endpoint paths are duplicated as string literals across pages and config instead of being owned by one API client that matches the backend contract exactly.
+
+Impact:
+
+The app may appear to work in local reads while still depending on redirect behavior. This makes routing bugs harder to spot and weakens confidence in smoke tests.
 
 ## Target Architecture
 
