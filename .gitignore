@@ -53,6 +53,7 @@ env/
 
 # Database files
 backend/data/*.db
+backend/data/receipts/
 backend/expenses.db
 
 # Frontend
@@ -63,4 +64,4 @@ frontend/build/
 .DS_Store
 
 # Cache files
-.cache/ 
+.cache/

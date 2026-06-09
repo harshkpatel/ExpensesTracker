@@ -8,8 +8,8 @@ router = APIRouter()
 
 @router.get("/analytics/summary")
 def get_analytics_summary(
-    time_range: Optional[str] = Query(None, description="Time range for analysis: 'week', 'month', 'year', or None for all time"),
+    time_range: Optional[str] = Query("month", description="Time range: week, month, year, or all"),
     db: Session = Depends(get_db)
 ):
     service = AnalyticsService(db)
-    return service.get_summary(time_range) 
+    return service.get_summary(time_range)

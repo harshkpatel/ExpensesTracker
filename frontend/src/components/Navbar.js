@@ -1,11 +1,13 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Receipt, BarChart2, Settings } from 'lucide-react';
+import { Home, Receipt, BarChart2, Settings, Tags, ScanLine } from 'lucide-react';
 
-const navigation = [
+export const navigation = [
   { name: 'Dashboard', href: '/', icon: Home },
   { name: 'Expenses', href: '/expenses', icon: Receipt },
+  { name: 'Categories', href: '/categories', icon: Tags },
   { name: 'Analytics', href: '/analytics', icon: BarChart2 },
+  { name: 'Scan', href: '/receipts/scan', icon: ScanLine },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 
@@ -47,4 +49,4 @@ function Navbar() {
   );
 }
 
-export default Navbar; 
+export default Navbar;

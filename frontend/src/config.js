@@ -1,11 +1,11 @@
 const config = {
-    apiUrl: 'http://localhost:8000',
+    apiUrl: process.env.REACT_APP_API_URL || 'http://localhost:8000/api',
     endpoints: {
         expenses: '/expenses',
         categories: '/categories',
         analytics: '/analytics/summary',
-        scanReceipt: '/scan-receipt'
+        scanReceipt: '/receipts/parse'
     }
 };
 
-export default config; 
+export default config;
