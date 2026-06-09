@@ -1,46 +1,35 @@
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
+
 from src.db.database import get_db
-from src.services.receipt_service import ReceiptService
-from src.services.expense_service import ExpenseService
 from src.models.expense import Expense
+from src.models.receipt import Receipt, ReceiptExpenseCreate, ReceiptParseResponse
+from src.services.receipt_service import ReceiptService
 
 router = APIRouter()
 
-@router.post("/receipts/upload", response_model=dict)
-async def upload_receipt(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db)
-):
-    """Simple receipt image upload endpoint"""
-    if not file.content_type.startswith('image/'):
-        raise HTTPException(status_code=400, detail="File must be an image")
-        
-    receipt_service = ReceiptService(db)
-    
-    # Read file content
-    file_content = await file.read()
-    
-    # Just save the receipt without OCR processing
-    return await receipt_service.save_receipt(file_content, file.filename)
 
-@router.post("/receipts/scan", response_model=Expense)
-async def scan_receipt(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db)
+@router.post("/receipts/parse", response_model=ReceiptParseResponse)
+async def parse_receipt(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    try:
+        return await ReceiptService(db).parse_receipt(file)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/receipts/{receipt_id}", response_model=Receipt)
+def get_receipt(receipt_id: int, db: Session = Depends(get_db)):
+    receipt = ReceiptService(db).get_receipt(receipt_id)
+    if receipt is None:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    return receipt
+
+
+@router.post("/receipts/{receipt_id}/expense", response_model=Expense)
+def create_expense_from_receipt(
+    receipt_id: int, draft: ReceiptExpenseCreate, db: Session = Depends(get_db)
 ):
-    """Legacy endpoint for backward compatibility"""
-    if not file.content_type.startswith('image/'):
-        raise HTTPException(status_code=400, detail="File must be an image")
-        
-    receipt_service = ReceiptService(db)
-    expense_service = ExpenseService(db)
-    
-    # Read file content
-    file_content = await file.read()
-    
-    # Process receipt (simplified now just to save the file)
-    expense_data = await receipt_service.process_receipt(file_content, file.filename)
-    
-    # Create expense with minimal data
-    return expense_service.create_expense(expense_data) 
+    expense = ReceiptService(db).create_expense_from_receipt(receipt_id, draft)
+    if expense is None:
+        raise HTTPException(status_code=404, detail="Receipt not found")
+    return expense

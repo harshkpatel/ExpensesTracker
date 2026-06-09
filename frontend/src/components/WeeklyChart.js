@@ -10,6 +10,7 @@ import {
   Tooltip,
   Legend
 } from 'chart.js';
+import { formatDateOnly } from '../utils/dateUtils';
 
 // Register Chart.js components
 ChartJS.register(
@@ -63,9 +64,8 @@ const WeeklyChart = ({ data, dailyExpenses = [] }) => {
     if (!date) return '';
     
     try {
-      const d = new Date(date);
       // Format as Day of week (e.g., "Mon")
-      return d.toLocaleDateString('en-US', { weekday: 'short' });
+      return formatDateOnly(date, { weekday: 'short' });
     } catch (e) {
       console.error('Error formatting date', e);
       return date;
@@ -123,8 +123,7 @@ const WeeklyChart = ({ data, dailyExpenses = [] }) => {
               const item = dailyData[context[0].dataIndex];
               if (item && item.date) {
                 try {
-                  const date = new Date(item.date);
-                  return date.toLocaleDateString('en-US', { 
+                  return formatDateOnly(item.date, {
                     weekday: 'long',
                     year: 'numeric',
                     month: 'short',
@@ -217,4 +216,4 @@ const WeeklyChart = ({ data, dailyExpenses = [] }) => {
   );
 };
 
-export default WeeklyChart; 
+export default WeeklyChart;

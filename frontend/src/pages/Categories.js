@@ -1,21 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import config from '../config';
+import React, { useEffect, useState } from 'react';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { createCategory, deleteCategory, listCategories, updateCategory } from '../api/categoriesApi';
 
-const Categories = () => {
+const emptyForm = { name: '', description: '' };
+
+function Categories() {
   const [categories, setCategories] = useState([]);
+  const [formData, setFormData] = useState(emptyForm);
   const [editingCategory, setEditingCategory] = useState(null);
-  const [formData, setFormData] = useState({ name: '' });
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [error, setError] = useState(null);
 
   const fetchCategories = async () => {
     try {
-      const response = await axios.get(`${config.apiUrl}${config.endpoints.categories}`);
-      // Filter out the Uncategorized category from the UI
-      const filteredCategories = response.data.filter(cat => cat.name !== 'Uncategorized');
-      setCategories(filteredCategories);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
+      setError(null);
+      setCategories(await listCategories({ includeProtected: true }));
+    } catch (err) {
+      setError(err.message);
     }
   };
 
@@ -23,86 +24,75 @@ const Categories = () => {
     fetchCategories();
   }, []);
 
-  const handleDelete = async (category) => {
-    if (category.name === 'Uncategorized') {
-      alert('Cannot delete the Uncategorized category.');
-      return;
-    }
-    
-    if (window.confirm('Are you sure you want to delete this category? All expenses in this category will be moved to Uncategorized.')) {
-      try {
-        await axios.delete(`${config.apiUrl}${config.endpoints.categories}/${category.id}`);
-        fetchCategories();
-      } catch (error) {
-        console.error('Error deleting category:', error);
-        alert('Error deleting category. Please try again.');
-      }
-    }
-  };
-
-  const handleEdit = (category) => {
-    if (category.name === 'Uncategorized') {
-      alert('Cannot edit the Uncategorized category.');
-      return;
-    }
-    setEditingCategory(category);
-    setFormData({ name: category.name });
+  const openCreate = () => {
+    setEditingCategory(null);
+    setFormData(emptyForm);
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const openEdit = (category) => {
+    setEditingCategory(category);
+    setFormData({ name: category.name, description: category.description || '' });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    setEditingCategory(null);
+    setFormData(emptyForm);
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     try {
       if (editingCategory) {
-        await axios.put(`${config.apiUrl}${config.endpoints.categories}/${editingCategory.id}`, formData);
+        await updateCategory(editingCategory.id, formData);
       } else {
-        await axios.post(`${config.apiUrl}${config.endpoints.categories}`, formData);
+        await createCategory(formData);
       }
-      setIsModalOpen(false);
-      setEditingCategory(null);
-      setFormData({ name: '' });
+      closeModal();
       fetchCategories();
-    } catch (error) {
-      console.error('Error saving category:', error);
-      alert('Error saving category. Please try again.');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleDelete = async (category) => {
+    if (!window.confirm(`Delete ${category.name}? Expenses will move to Uncategorized.`)) return;
+    try {
+      await deleteCategory(category.id);
+      fetchCategories();
+    } catch (err) {
+      setError(err.message);
     }
   };
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-6">
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold">Categories</h1>
-        <button
-          onClick={() => {
-            setEditingCategory(null);
-            setFormData({ name: '' });
-            setIsModalOpen(true);
-          }}
-          className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
-        >
+        <button onClick={openCreate} className="btn-primary inline-flex items-center">
+          <Plus className="h-5 w-5 mr-2" />
           Add Category
         </button>
       </div>
 
+      {error && <div className="bg-red-50 text-red-700 border border-red-200 rounded-md p-3">{error}</div>}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {categories.map((category) => (
-          <div
-            key={category.id}
-            className="bg-white p-4 rounded-lg shadow flex justify-between items-center"
-          >
-            <span>{category.name}</span>
-            <div className="space-x-2">
-              <button
-                onClick={() => handleEdit(category)}
-                className="text-blue-500 hover:text-blue-700"
-              >
-                Edit
+          <div key={category.id} className="bg-white p-4 rounded-lg shadow-sm border flex justify-between items-start">
+            <div>
+              <div className="font-medium text-gray-900">{category.name}</div>
+              <div className="text-sm text-gray-500">{category.description}</div>
+              {category.is_protected && <div className="text-xs text-gray-400 mt-1">Protected</div>}
+            </div>
+            <div className="flex gap-2">
+              <button disabled={category.is_protected} onClick={() => openEdit(category)} className="text-blue-600 disabled:text-gray-300" aria-label="Edit category">
+                <Pencil className="h-5 w-5" />
               </button>
-              <button
-                onClick={() => handleDelete(category)}
-                className="text-red-500 hover:text-red-700"
-              >
-                Delete
+              <button disabled={category.is_protected} onClick={() => handleDelete(category)} className="text-red-600 disabled:text-gray-300" aria-label="Delete category">
+                <Trash2 className="h-5 w-5" />
               </button>
             </div>
           </div>
@@ -110,42 +100,15 @@ const Categories = () => {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-          <div className="bg-white p-6 rounded-lg w-96">
-            <h2 className="text-xl font-bold mb-4">
-              {editingCategory ? 'Edit Category' : 'Add Category'}
-            </h2>
-            <form onSubmit={handleSubmit}>
-              <div className="mb-4">
-                <label className="block text-gray-700 text-sm font-bold mb-2">
-                  Name
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
-                  required
-                />
-              </div>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4">
+          <div className="bg-white p-6 rounded-lg max-w-md w-full">
+            <h2 className="text-xl font-bold mb-4">{editingCategory ? 'Edit Category' : 'Add Category'}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <input value={formData.name} onChange={(event) => setFormData({ ...formData, name: event.target.value })} className="input-field" placeholder="Name" required />
+              <input value={formData.description} onChange={(event) => setFormData({ ...formData, description: event.target.value })} className="input-field" placeholder="Description" />
               <div className="flex justify-end space-x-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsModalOpen(false);
-                    setEditingCategory(null);
-                    setFormData({ name: '' });
-                  }}
-                  className="bg-gray-500 text-white px-4 py-2 rounded hover:bg-gray-600"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
-                >
-                  {editingCategory ? 'Save' : 'Add'}
-                </button>
+                <button type="button" onClick={closeModal} className="btn-secondary">Cancel</button>
+                <button type="submit" className="btn-primary">{editingCategory ? 'Save' : 'Add'}</button>
               </div>
             </form>
           </div>
@@ -153,6 +116,6 @@ const Categories = () => {
       )}
     </div>
   );
-};
+}
 
-export default Categories; 
+export default Categories;

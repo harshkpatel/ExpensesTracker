@@ -1,21 +1,37 @@
-from pydantic import BaseModel, Field
 from typing import Optional
 
+from pydantic import BaseModel, ConfigDict, Field
+
+
+UNCATEGORIZED = "Uncategorized"
+
+
 class CategoryBase(BaseModel):
-    name: str = Field(..., description="Name of the category")
-    description: Optional[str] = Field(None, description="Description of the category")
+    name: str = Field(..., min_length=1)
+    description: Optional[str] = None
+
 
 class CategoryCreate(CategoryBase):
     pass
 
-class CategoryUpdate(CategoryBase):
-    pass
+
+class CategoryUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1)
+    description: Optional[str] = None
+
 
 class Category(CategoryBase):
-    id: int = Field(..., description="Unique identifier for the category")
-    is_protected: bool = Field(default=False, description="Whether the category is protected from deletion")
-    
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
-UNCATEGORIZED = "Uncategorized" 
+    id: int
+    is_protected: bool = False
+
+
+class CategorySummary(BaseModel):
+    id: int
+    name: str
+
+
+class CategoryList(BaseModel):
+    items: list[Category]
+    total: int
